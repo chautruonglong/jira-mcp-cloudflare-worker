@@ -5,6 +5,7 @@ export interface Env {
   MCP_AUTH_TOKEN: string;
   READ_ONLY?: string;
   ALLOW_QUERY_KEY?: string;
+  TOOLSETS?: string;
 }
 
 export interface Config {
@@ -14,7 +15,11 @@ export interface Config {
   mcpAuthToken: string;
   readOnly: boolean;
   allowQueryKey: boolean;
+  toolsets: Set<Toolset>;
 }
+
+import { parseToolsets } from "./tools/index.js";
+import type { Toolset } from "./tools/define.js";
 
 const truthy = (v: string | undefined) => /^(1|true|yes|on)$/i.test((v ?? "").trim());
 
@@ -26,7 +31,13 @@ export function loadConfig(env: Env): { config?: Config; missing: string[] } {
   if (!env.JIRA_EMAIL) missing.push("JIRA_EMAIL");
   if (!env.JIRA_API_TOKEN) missing.push("JIRA_API_TOKEN");
   if (!env.MCP_AUTH_TOKEN) missing.push("MCP_AUTH_TOKEN");
-  if (missing.length) return { missing };
+  let toolsets: Set<Toolset> | undefined;
+  try {
+    toolsets = parseToolsets(env.TOOLSETS);
+  } catch (e) {
+    missing.push(e instanceof Error ? e.message : String(e));
+  }
+  if (missing.length || !toolsets) return { missing };
   return {
     missing,
     config: {
@@ -36,6 +47,7 @@ export function loadConfig(env: Env): { config?: Config; missing: string[] } {
       mcpAuthToken: env.MCP_AUTH_TOKEN.trim(),
       readOnly: truthy(env.READ_ONLY),
       allowQueryKey: truthy(env.ALLOW_QUERY_KEY),
+      toolsets,
     },
   };
 }

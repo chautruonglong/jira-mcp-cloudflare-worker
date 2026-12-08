@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { JiraApiError } from "../jira/client.js";
 import type { ToolContext, ToolDefinition } from "../tools/define.js";
-import { toolListing } from "../tools/define.js";
+import { isContentResult, toolListing } from "../tools/define.js";
 
-export const SERVER_INFO = { name: "jira-mcp-worker", title: "Jira (API token)", version: "1.0.0" };
+export const SERVER_INFO = { name: "jira-mcp-worker", title: "Jira (API token)", version: "1.1.0" };
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS = [
@@ -119,6 +119,7 @@ export class McpServer {
 
     try {
       const result = await tool.handler(parsed.data, ctx);
+      if (isContentResult(result)) return ok(id, { content: result.blocks, isError: false });
       const text = typeof result === "string" ? result : JSON.stringify(result ?? { ok: true }, null, 2);
       return ok(id, { content: [{ type: "text", text }], isError: false });
     } catch (e) {

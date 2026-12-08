@@ -57,7 +57,7 @@ export default {
     if (url.pathname !== MCP_PATH && url.pathname !== `${MCP_PATH}/`) return json({ error: "Not found" }, 404);
 
     const { config, missing } = loadConfig(env);
-    if (!config) return rpcError(RpcError.INTERNAL, `Server is not configured. Missing: ${missing.join(", ")}`, 500);
+    if (!config) return rpcError(RpcError.INTERNAL, `Server is not configured: ${missing.join(", ")}`, 500);
 
     const key = clientKey(request, url, config);
     if (!key || !timingSafeEqual(key, config.mcpAuthToken)) {
@@ -78,7 +78,7 @@ export default {
     }
 
     const jira = new JiraClient({ baseUrl: config.jiraBaseUrl, email: config.jiraEmail, apiToken: config.jiraApiToken });
-    const server = new McpServer(availableTools(config.readOnly), () => ({ jira, baseUrl: config.jiraBaseUrl, readOnly: config.readOnly }));
+    const server = new McpServer(availableTools({ readOnly: config.readOnly, toolsets: config.toolsets }), () => ({ jira, baseUrl: config.jiraBaseUrl, readOnly: config.readOnly }));
 
     const sessionId = request.headers.get("Mcp-Session-Id") ?? crypto.randomUUID();
     const sessionHeader = { "Mcp-Session-Id": sessionId };

@@ -57,7 +57,7 @@ async function callTool(name: string, args: unknown, opts?: Parameters<typeof rp
 describe("transport and auth", () => {
   it("serves health without auth and does not leak config", async () => {
     const res = await worker.fetch(new Request("https://w.example/"), env);
-    expect(await res.json()).toEqual({ name: "jira-mcp-worker", version: "1.0.0", mcpEndpoint: "/mcp", configured: true });
+    expect(await res.json()).toEqual({ name: "jira-mcp-worker", version: "1.1.0", mcpEndpoint: "/mcp", configured: true });
   });
 
   it("rejects missing or wrong tokens", async () => {

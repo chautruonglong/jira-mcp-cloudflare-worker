@@ -23,6 +23,7 @@ export const workflowTools = [
     name: "jira_get_transitions",
     title: "Get transitions",
     description: "List the workflow transitions the token owner can perform on an issue right now, with target status and required fields.",
+    toolset: "core",
     access: "read",
     input: z.object({ issue_key: issueKey }),
     handler: async (args, ctx) =>
@@ -50,6 +51,7 @@ export const workflowTools = [
     description:
       "Move an issue through its workflow. `transition` can be a transition ID, a transition name, or the target status name " +
       "(case-insensitive). Optionally set a resolution, extra fields required by the transition screen, and a comment.",
+    toolset: "core",
     access: "write",
     input: z.object({
       issue_key: issueKey,

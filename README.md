@@ -16,20 +16,32 @@ API-token access for Rovo MCP. Every call runs with the permissions of the token
 
 ## Tools
 
-| Area | Tools |
-| --- | --- |
-| Search | `jira_search_issues` (enhanced JQL search, `nextPageToken` paging), `jira_count_issues` |
-| Issues | `jira_get_issue`, `jira_get_issue_changelog`, `jira_create_issue`, `jira_update_issue`, `jira_assign_issue` |
-| Workflow | `jira_get_transitions`, `jira_transition_issue` (by transition id, name or target status) |
-| Comments | `jira_get_comments`, `jira_add_comment`, `jira_update_comment` |
-| Time | `jira_get_worklogs`, `jira_add_worklog` |
-| Links & watchers | `jira_list_link_types`, `jira_link_issues`, `jira_get_watchers`, `jira_add_watcher` |
-| Users | `jira_get_current_user`, `jira_search_users`, `jira_get_assignable_users` |
-| Projects & fields | `jira_list_projects`, `jira_get_project`, `jira_get_create_metadata`, `jira_search_fields`, `jira_list_project_versions` |
-| Agile | `jira_list_boards`, `jira_list_sprints`, `jira_get_sprint_issues`, `jira_move_issues_to_sprint` |
-| Anything else | `jira_request` – any `/rest/api/3/...` or `/rest/agile/1.0/...` endpoint (GET only in read-only mode) |
+87 tools in 12 toolsets. `*` = changes data (hidden when `READ_ONLY=true`); delete tools are marked destructive so clients ask before running them.
 
-Nothing deletes issues, comments or worklogs except an explicit `DELETE` through `jira_request`.
+| Toolset | Tools |
+| --- | --- |
+| `core` (16) | `jira_search_issues` (enhanced JQL search, `nextPageToken` paging), `jira_count_issues`, `jira_get_issue`, `jira_get_issue_changelog`, `jira_create_issue*`, `jira_create_issues_bulk*`, `jira_update_issue*`, `jira_assign_issue*`, `jira_delete_issue*`, `jira_move_issues_to_project*`, `jira_get_bulk_task`, `jira_get_transitions`, `jira_transition_issue*`, `jira_get_current_user`, `jira_search_users`, `jira_get_assignable_users` |
+| `comments` (4) | `jira_get_comments`, `jira_add_comment*`, `jira_update_comment*`, `jira_delete_comment*` |
+| `worklogs` (4) | `jira_get_worklogs`, `jira_add_worklog*`, `jira_update_worklog*`, `jira_delete_worklog*` |
+| `links` (9) | `jira_list_link_types`, `jira_link_issues*`, `jira_delete_issue_link*`, `jira_get_remote_links`, `jira_add_remote_link*`, `jira_delete_remote_link*`, `jira_get_watchers`, `jira_add_watcher*`, `jira_remove_watcher*` |
+| `attachments` (5) | `jira_list_attachments`, `jira_get_attachment` (images as images, text files as text, others as binary), `jira_get_issue_images`, `jira_add_attachment*`, `jira_delete_attachment*` |
+| `projects` (14) | `jira_list_projects`, `jira_get_project`, `jira_get_create_metadata`, `jira_search_fields`, `jira_get_field_options`, `jira_list_project_statuses`, `jira_list_priorities`, `jira_list_labels`, `jira_search_filters`, `jira_list_project_components`, `jira_create_component*`, `jira_list_project_versions`, `jira_create_version*`, `jira_update_version*` |
+| `agile` (10) | `jira_list_boards`, `jira_get_board_issues`, `jira_get_board_backlog`, `jira_list_sprints`, `jira_get_sprint_issues`, `jira_create_sprint*`, `jira_update_sprint*` (also start/close), `jira_move_issues_to_sprint*`, `jira_move_issues_to_backlog*`, `jira_rank_issues*` |
+| `analytics` (4) | `jira_get_changelogs_bulk`, `jira_get_time_in_status`, `jira_get_issue_hierarchy` (epic → stories → subtasks), `jira_get_dependencies` (cross-project links) |
+| `devinfo` (1) | `jira_get_development_info` (PRs, branches, commits from GitHub/Bitbucket/GitLab/Azure DevOps integrations) |
+| `jsm` (13) | `jira_jsm_list_service_desks`, `jira_jsm_list_queues`, `jira_jsm_get_queue_issues`, `jira_jsm_list_request_types`, `jira_jsm_get_request_type_fields`, `jira_jsm_create_request*`, `jira_jsm_get_request`, `jira_jsm_get_sla`, `jira_jsm_get_comments`, `jira_jsm_add_comment*` (public or internal), `jira_jsm_add_participants*`, `jira_jsm_get_approvals`, `jira_jsm_answer_approval*` |
+| `forms` (6) | `jira_list_forms`, `jira_get_form`, `jira_update_form_answers*`, `jira_change_form_state*` (submit/reopen/external/internal), `jira_list_form_templates`, `jira_add_form*` |
+| `raw` (1) | `jira_request` – any `/rest/api/3/`, `/rest/agile/1.0/`, `/rest/servicedeskapi/` or `/rest/dev-status/1.0/` endpoint (GET only in read-only mode) |
+
+The full tool list is about 68 KB of schema. If your client is tight on context, expose only what you use with `TOOLSETS`,
+e.g. `"core,comments,agile"` or `"all,-jsm,-forms"`.
+
+Notes on less standard APIs:
+
+- **Forms** use the Jira Forms REST API on `api.atlassian.com`; the site's cloud ID is looked up from `/_edge/tenant_info`.
+- **Development info** uses Jira's `dev-status` API, which powers the Development panel but is not part of the documented REST v3.
+- **JSM** tools need Jira Service Management and agent access on the desks you query.
+- **`jira_get_field_options`** without `project_key` + `issue_type` reads field contexts, which needs Jira admin.
 
 ## Deploy
 
@@ -79,6 +91,7 @@ appears in URLs and request logs, so prefer headers when possible.
 | `MCP_AUTH_TOKEN` | secret | Shared secret clients must present |
 | `READ_ONLY` | var | `"true"` to expose read tools only |
 | `ALLOW_QUERY_KEY` | var | `"true"` to also accept `?key=` |
+| `TOOLSETS` | var | `"all"` (default), a list such as `"core,comments,agile"`, or exclusions such as `"all,-jsm"` |
 
 ## Security notes
 
@@ -105,6 +118,6 @@ src/mcp/server.ts     JSON-RPC / MCP method handling, tool dispatch and validati
 src/jira/client.ts    Jira REST client: basic auth, retries, error parsing
 src/jira/adf.ts       Markdown <-> Atlassian Document Format
 src/jira/format.ts    Compact views of issues, comments, changelogs, worklogs
-src/tools/*.ts        Tool definitions (zod schemas -> JSON Schema)
+src/tools/*.ts        Tool definitions per toolset (zod schemas -> JSON Schema)
 test/                 Vitest suites
 ```

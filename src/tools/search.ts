@@ -53,6 +53,7 @@ export const searchTools = [
       "(key, summary, status, type, priority, assignee, parent, dates, url). Pass extra field IDs in `fields` to include them " +
       "(custom fields are labelled with their names). Results are paged with nextPageToken; keep calling until isLast is true " +
       "only if the question needs every result. In JQL, currentUser() is the API token owner.",
+    toolset: "core",
     access: "read",
     input: z.object({
       jql,
@@ -70,6 +71,7 @@ export const searchTools = [
     name: "jira_count_issues",
     title: "Count issues (JQL)",
     description: "Get an approximate count of issues matching a JQL query (POST /rest/api/3/search/approximate-count). Cheaper than paging through a search.",
+    toolset: "core",
     access: "read",
     input: z.object({ jql }),
     handler: async (args, ctx) => ctx.jira.post("/rest/api/3/search/approximate-count", { jql: args.jql }),
