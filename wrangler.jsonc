@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jira-mcp-worker",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-12-01",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    // Your Jira Cloud site, e.g. https://your-company.atlassian.net
+    "JIRA_BASE_URL": "https://your-site.atlassian.net",
+    // "true" hides and blocks every tool that changes data in Jira
+    "READ_ONLY": "false",
+    // "true" also accepts the MCP token as ?key=... (for clients that cannot send headers)
+    "ALLOW_QUERY_KEY": "false"
+  }
+  // Secrets (set with `wrangler secret put <NAME>`):
+  //   JIRA_EMAIL       Atlassian account email that owns the API token
+  //   JIRA_API_TOKEN   Atlassian API token (id.atlassian.com/manage-profile/security/api-tokens)
+  //   MCP_AUTH_TOKEN   Random string clients must send as "Authorization: Bearer <token>"
+}
