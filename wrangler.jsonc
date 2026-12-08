@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "jira-mcp-worker",
+  "name": "jira-mcp-cloudflare-worker",
   "main": "src/index.ts",
   "compatibility_date": "2025-12-01",
   "workers_dev": true,

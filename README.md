@@ -1,4 +1,6 @@
-# jira-mcp-worker
+# jira-mcp-cloudflare-worker
+
+**Self-hosted Jira MCP server** on Cloudflare Workers, authenticated with your own Atlassian API token.
 
 A remote [MCP](https://modelcontextprotocol.io) server for **Jira Cloud** that runs on **Cloudflare Workers** and talks to the
 [Jira Cloud REST API v3](https://developer.atlassian.com/cloud/jira/platform/rest/v3/intro/) (plus the Jira Software Agile API
@@ -64,7 +66,7 @@ npm run deploy
 
 Keep the value you generated for `MCP_AUTH_TOKEN`; clients need it. (`wrangler secret put` before the first deploy creates the Worker.)
 
-4. Check it: `curl https://jira-mcp-worker.<your-subdomain>.workers.dev/health` should return `"configured": true`.
+4. Check it: `curl https://jira-mcp-cloudflare-worker.<your-subdomain>.workers.dev/health` should return `"configured": true`.
 
 ### Deploy from GitHub Actions
 
@@ -73,13 +75,13 @@ Keep the value you generated for `MCP_AUTH_TOKEN`; clients need it. (`wrangler s
 
 ## Connect a client
 
-Endpoint: `https://jira-mcp-worker.<your-subdomain>.workers.dev/mcp`
+Endpoint: `https://jira-mcp-cloudflare-worker.<your-subdomain>.workers.dev/mcp`
 Auth header: `Authorization: Bearer <MCP_AUTH_TOKEN>` (or `X-Api-Key: <MCP_AUTH_TOKEN>`).
 
 Claude Code:
 
 ```bash
-claude mcp add --transport http jira https://jira-mcp-worker.<your-subdomain>.workers.dev/mcp --header "Authorization: Bearer <MCP_AUTH_TOKEN>"
+claude mcp add --transport http jira https://jira-mcp-cloudflare-worker.<your-subdomain>.workers.dev/mcp --header "Authorization: Bearer <MCP_AUTH_TOKEN>"
 ```
 
 Clients that cannot send headers: set `ALLOW_QUERY_KEY` to `"true"` and use `.../mcp?key=<MCP_AUTH_TOKEN>`. The token then

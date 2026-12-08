@@ -1,3 +1,8 @@
+/**
+ * jira-mcp-cloudflare-worker: self-hosted Jira MCP server on Cloudflare Workers.
+ * Exposes Jira Cloud (REST API v3, Agile, Service Management, Forms) as MCP tools over Streamable HTTP,
+ * calling Jira with your own Atlassian API token instead of the Atlassian-hosted Rovo MCP server.
+ */
 import { loadConfig, type Config, type Env } from "./env.js";
 import { JiraClient } from "./jira/client.js";
 import { McpServer, RpcError, SERVER_INFO, type JsonRpcResponse } from "./mcp/server.js";
@@ -62,7 +67,7 @@ export default {
     const key = clientKey(request, url, config);
     if (!key || !timingSafeEqual(key, config.mcpAuthToken)) {
       return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Unauthorized" } }, 401, {
-        "WWW-Authenticate": 'Bearer realm="jira-mcp-worker"',
+        "WWW-Authenticate": 'Bearer realm="jira-mcp-cloudflare-worker"',
       });
     }
 

@@ -96,7 +96,7 @@ export class JiraClient {
     this.maxRetries = opts.maxRetries ?? 3;
     this.maxRetryDelayMs = opts.maxRetryDelayMs ?? 10_000;
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-    this.userAgent = opts.userAgent ?? "jira-mcp-worker/1.1";
+    this.userAgent = opts.userAgent ?? "jira-mcp-cloudflare-worker/1.1";
   }
 
   get<T = unknown>(path: string, query?: RequestOptions["query"]) {
