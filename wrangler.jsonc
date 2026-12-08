@@ -16,6 +16,10 @@
     "READ_ONLY": "false",
     // Tool groups to expose: "all", a list such as "core,comments,agile", or exclusions such as "all,-jsm,-forms".
     // Groups: core, comments, worklogs, links, attachments, agile, projects, analytics, devinfo, jsm, forms, raw
-    "TOOLSETS": "all"
+    "TOOLSETS": "all",
+    // Who may use this server: emails or @domains, comma-separated, e.g. "me@acme.com" or "@acme.com". Empty = anyone.
+    "ALLOWED_EMAILS": "",
+    // Jira sites allowed in /mcp/<site>, comma-separated site names, e.g. "acme". Empty = any *.atlassian.net site.
+    "ALLOWED_SITES": ""
   }
 }

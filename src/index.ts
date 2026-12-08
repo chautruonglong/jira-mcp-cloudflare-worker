@@ -6,7 +6,7 @@
  * (Authorization: Basic base64(email:api_token)) and the Worker calls Jira with exactly those.
  * The Jira site comes from the URL (/mcp/<site> -> https://<site>.atlassian.net) or the JIRA_BASE_URL variable.
  */
-import { extractCredentials, loadSettings, resolveBaseUrl, type Env } from "./env.js";
+import { emailAllowed, extractCredentials, loadSettings, resolveBaseUrl, siteAllowed, type Env } from "./env.js";
 import { JiraApiError, JiraClient } from "./jira/client.js";
 import { McpServer, RpcError, type JsonRpcResponse } from "./mcp/server.js";
 import { availableTools } from "./tools/index.js";
@@ -62,6 +62,9 @@ export default {
       return rpcError(RpcError.INVALID_REQUEST, e instanceof Error ? e.message : String(e), 400);
     }
     if (!baseUrl) return rpcError(RpcError.INVALID_REQUEST, "No Jira site: use /mcp/<site> (for <site>.atlassian.net) or set JIRA_BASE_URL", 400);
+    if (!siteAllowed(baseUrl, settings) || !emailAllowed(credentials.email, settings)) {
+      return rpcError(-32001, "This server is not open to this Jira site or account", 403);
+    }
 
     if (request.method === "GET") return rpcError(RpcError.INVALID_REQUEST, "This server does not offer an SSE stream; use POST", 405);
     if (request.method === "DELETE") return new Response(null, { status: 204, headers: CORS_HEADERS });

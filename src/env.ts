@@ -7,12 +7,18 @@ export interface Env {
   JIRA_BASE_URL?: string;
   READ_ONLY?: string;
   TOOLSETS?: string;
+  /** Comma-separated emails or @domains allowed to use this server, e.g. "me@acme.com,@acme.com". Empty = anyone. */
+  ALLOWED_EMAILS?: string;
+  /** Comma-separated Jira site names allowed in /mcp/<site>, e.g. "acme,acme-sandbox". Empty = any *.atlassian.net site. */
+  ALLOWED_SITES?: string;
 }
 
 export interface Settings {
   defaultBaseUrl?: string;
   readOnly: boolean;
   toolsets: Set<Toolset>;
+  allowedEmails: string[];
+  allowedSites: string[];
 }
 
 export interface Credentials {
@@ -32,7 +38,33 @@ export function loadSettings(env: Env): Settings {
     if (!/^https:\/\/[a-z0-9.-]+$/i.test(raw)) throw new Error("JIRA_BASE_URL must look like https://<site>.atlassian.net");
     defaultBaseUrl = raw.toLowerCase();
   }
-  return { defaultBaseUrl, readOnly: truthy(env.READ_ONLY), toolsets: parseToolsets(env.TOOLSETS) };
+  return {
+    defaultBaseUrl,
+    readOnly: truthy(env.READ_ONLY),
+    toolsets: parseToolsets(env.TOOLSETS),
+    allowedEmails: list(env.ALLOWED_EMAILS),
+    allowedSites: list(env.ALLOWED_SITES).map((x) => x.replace(/^https?:\/\//, "").replace(/\.atlassian\.net\/?$/, "")),
+  };
+}
+
+const list = (v: string | undefined) =>
+  (v ?? "")
+    .split(/[,\s]+/)
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean);
+
+/** Is this account allowed? Entries are full emails or "@domain" suffixes; an empty list allows everyone. */
+export function emailAllowed(email: string, settings: Settings): boolean {
+  if (!settings.allowedEmails.length) return true;
+  const e = email.trim().toLowerCase();
+  return settings.allowedEmails.some((a) => (a.startsWith("@") ? e.endsWith(a) : e === a));
+}
+
+/** Is this Jira site allowed? Compares the site name (the part before .atlassian.net); an empty list allows any site. */
+export function siteAllowed(baseUrl: string, settings: Settings): boolean {
+  if (!settings.allowedSites.length) return true;
+  const host = new URL(baseUrl).host.toLowerCase();
+  return settings.allowedSites.some((s) => host === `${s}.atlassian.net` || host === s);
 }
 
 /** Jira site from the request path (/mcp/<site>), else the JIRA_BASE_URL fallback. */

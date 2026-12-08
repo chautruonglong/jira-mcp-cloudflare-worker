@@ -318,3 +318,17 @@ describe("tools", () => {
     expect(r.text).toContain("API token your MCP client sends");
   });
 });
+
+describe("allow lists", () => {
+  it("refuses accounts and sites that are not allowed, before calling Jira", async () => {
+    const env2 = { ALLOWED_EMAILS: "boss@acme.com, @team.acme.com", ALLOWED_SITES: "acme" };
+    const r1 = await rpc(ping, { env: env2 });
+    expect(r1.status).toBe(403);
+    expect((await rpc(ping, { env: env2, auth: "Basic " + btoa("Boss@ACME.com:tok") })).status).toBe(200);
+    expect((await rpc(ping, { env: env2, auth: "Basic " + btoa("dev@team.acme.com:tok") })).status).toBe(200);
+    expect((await rpc(ping, { env: env2, auth: "Basic " + btoa("x@evilteam.acme.com.io:tok") })).status).toBe(403);
+    expect((await rpc(ping, { env: env2, auth: "Basic " + btoa("boss@acme.com:tok"), path: "/mcp/other" })).status).toBe(403);
+    expect((await rpc(ping, { env: { ALLOWED_SITES: "https://acme.atlassian.net" }, path: "/mcp/acme" })).status).toBe(200);
+    expect(calls).toHaveLength(0);
+  });
+});
