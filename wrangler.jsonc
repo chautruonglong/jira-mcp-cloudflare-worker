@@ -7,19 +7,15 @@
   "observability": {
     "enabled": true
   },
+  // No secrets: each MCP client sends its own Atlassian credentials
+  // (Authorization: Basic base64(email:api_token)) and picks the site with /mcp/<site>.
   "vars": {
-    // Your Jira Cloud site, e.g. https://your-company.atlassian.net
-    "JIRA_BASE_URL": "https://your-site.atlassian.net",
+    // Optional fallback site for clients that connect to plain /mcp, e.g. "https://your-company.atlassian.net"
+    "JIRA_BASE_URL": "",
     // "true" hides and blocks every tool that changes data in Jira
     "READ_ONLY": "false",
-    // "true" also accepts the MCP token as ?key=... (for clients that cannot send headers)
-    "ALLOW_QUERY_KEY": "false",
     // Tool groups to expose: "all", a list such as "core,comments,agile", or exclusions such as "all,-jsm,-forms".
     // Groups: core, comments, worklogs, links, attachments, agile, projects, analytics, devinfo, jsm, forms, raw
     "TOOLSETS": "all"
   }
-  // Secrets (set with `wrangler secret put <NAME>`):
-  //   JIRA_EMAIL       Atlassian account email that owns the API token
-  //   JIRA_API_TOKEN   Atlassian API token (id.atlassian.com/manage-profile/security/api-tokens)
-  //   MCP_AUTH_TOKEN   Random string clients must send as "Authorization: Bearer <token>"
 }

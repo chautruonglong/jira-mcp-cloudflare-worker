@@ -63,7 +63,7 @@ function parseJiraError(body: unknown): { errorMessages: string[]; errors: Recor
 function hintFor(status: number): string {
   switch (status) {
     case 401:
-      return " (check JIRA_EMAIL / JIRA_API_TOKEN; the token may be expired or revoked)";
+      return " (check the Atlassian email and API token your MCP client sends; the token may be expired or revoked)";
     case 403:
       return " (the token owner lacks permission for this operation)";
     case 404:
@@ -96,7 +96,7 @@ export class JiraClient {
     this.maxRetries = opts.maxRetries ?? 3;
     this.maxRetryDelayMs = opts.maxRetryDelayMs ?? 10_000;
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-    this.userAgent = opts.userAgent ?? "jira-mcp-cloudflare-worker/1.1";
+    this.userAgent = opts.userAgent ?? "jira-mcp-cloudflare-worker/2.0";
   }
 
   get<T = unknown>(path: string, query?: RequestOptions["query"]) {

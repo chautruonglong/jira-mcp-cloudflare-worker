@@ -31,7 +31,7 @@ describe("tool registry", () => {
     const names: string[] = list.body.result.tools.map((t: any) => t.name);
     expect(names.every((n) => n.startsWith("jira_jsm_"))).toBe(true);
     const bad = await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { env: { TOOLSETS: "core,bogus" } });
-    expect(bad.status).toBe(500);
+    expect(bad.status).toBe(400);
     expect(bad.body.error.message).toContain("bogus");
   });
 

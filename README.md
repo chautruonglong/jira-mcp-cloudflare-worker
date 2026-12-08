@@ -9,7 +9,11 @@ for boards and sprints) with an **Atlassian API token** (basic auth, `email:api_
 It does not go through the Atlassian Rovo MCP server, so it works on sites where the organization admin has not enabled
 API-token access for Rovo MCP. Every call runs with the permissions of the token owner, exactly like calling the REST API yourself.
 
-- Single stateless endpoint: `POST /mcp` (MCP Streamable HTTP, JSON responses, protocol versions `2025-11-25` back to `2024-11-05`)
+- **Stores no credentials.** Each MCP client sends its own `Authorization: Basic base64(email:api_token)` (the same format
+  Atlassian's MCP server uses for API tokens) and the Worker calls Jira with exactly that. Knowing the Worker URL gives nothing
+  without a valid Atlassian API token.
+- **Any Jira Cloud site:** connect to `/mcp/<site>` for `https://<site>.atlassian.net`; only `*.atlassian.net` hosts are allowed.
+- Single stateless endpoint (MCP Streamable HTTP, JSON responses, protocol versions `2025-11-25` back to `2024-11-05`)
 - No dependencies at runtime besides `zod`; no Durable Objects, KV or paid features
 - Markdown in, Markdown out: descriptions and comments are converted to and from Atlassian Document Format (ADF)
 - Compact responses: custom fields are labelled with their names, users/options/sprints flattened, noise fields dropped
@@ -51,65 +55,62 @@ Notes on less standard APIs:
 
 ## Deploy
 
-1. Create an API token at <https://id.atlassian.com/manage-profile/security/api-tokens>.
-2. Set your site in `wrangler.jsonc` (`vars.JIRA_BASE_URL`, e.g. `https://your-company.atlassian.net`).
-3. Install, set secrets, deploy:
+Nothing secret is configured on the Worker, so deploying is just:
 
 ```bash
 npm install
 npx wrangler login
-npx wrangler secret put JIRA_EMAIL
-npx wrangler secret put JIRA_API_TOKEN
-openssl rand -hex 32 | npx wrangler secret put MCP_AUTH_TOKEN
 npm run deploy
 ```
 
-Keep the value you generated for `MCP_AUTH_TOKEN`; clients need it. (`wrangler secret put` before the first deploy creates the Worker.)
-
-4. Check it: `curl https://jira-mcp-cloudflare-worker.<your-subdomain>.workers.dev/health` should return `"configured": true`.
+Check it: `curl https://jira-mcp-cloudflare-worker.<your-subdomain>.workers.dev/health` returns `{"status":"ok"}`.
 
 ### Deploy from GitHub Actions
 
 `.github/workflows/deploy.yml` deploys on manual dispatch. Add repository secrets `CLOUDFLARE_API_TOKEN`
-(template "Edit Cloudflare Workers") and `CLOUDFLARE_ACCOUNT_ID`. Worker secrets stay in Cloudflare and are not touched by deploys.
+(template "Edit Cloudflare Workers") and `CLOUDFLARE_ACCOUNT_ID`.
 
 ## Connect a client
 
-Endpoint: `https://jira-mcp-cloudflare-worker.<your-subdomain>.workers.dev/mcp`
-Auth header: `Authorization: Bearer <MCP_AUTH_TOKEN>` (or `X-Api-Key: <MCP_AUTH_TOKEN>`).
+1. Create an Atlassian API token at <https://id.atlassian.com/manage-profile/security/api-tokens>.
+2. Build the credential: `printf '%s' 'you@example.com:YOUR_API_TOKEN' | base64`
+3. Point the client at `https://jira-mcp-cloudflare-worker.<your-subdomain>.workers.dev/mcp/<site>`, where `<site>` is the part
+   before `.atlassian.net`, and send the header `Authorization: Basic <base64 from step 2>`.
 
 Claude Code:
 
 ```bash
-claude mcp add --transport http jira https://jira-mcp-cloudflare-worker.<your-subdomain>.workers.dev/mcp --header "Authorization: Bearer <MCP_AUTH_TOKEN>"
+claude mcp add --transport http jira https://jira-mcp-cloudflare-worker.<your-subdomain>.workers.dev/mcp/<site> --header "Authorization: Basic <base64>"
 ```
 
-Clients that cannot send headers: set `ALLOW_QUERY_KEY` to `"true"` and use `.../mcp?key=<MCP_AUTH_TOKEN>`. The token then
-appears in URLs and request logs, so prefer headers when possible.
+Composio (custom MCP with API-key auth) or any other client that stores a per-connection key: use the same URL and give the
+`Basic <base64>` value as the key. `Bearer <base64>` and an `X-Api-Key: <base64>` header are accepted too.
+
+On `initialize` the Worker checks the credentials against Jira (`/rest/api/3/myself`) and answers `401` if Jira rejects them,
+so a wrong token shows up as an authentication error in the client.
 
 ## Configuration
 
-| Name | Kind | Description |
-| --- | --- | --- |
-| `JIRA_BASE_URL` | var | `https://<site>.atlassian.net` |
-| `JIRA_EMAIL` | secret | Email of the Atlassian account that owns the API token |
-| `JIRA_API_TOKEN` | secret | Atlassian API token |
-| `MCP_AUTH_TOKEN` | secret | Shared secret clients must present |
-| `READ_ONLY` | var | `"true"` to expose read tools only |
-| `ALLOW_QUERY_KEY` | var | `"true"` to also accept `?key=` |
-| `TOOLSETS` | var | `"all"` (default), a list such as `"core,comments,agile"`, or exclusions such as `"all,-jsm"` |
+All optional, set as plain variables in `wrangler.jsonc` or the Cloudflare dashboard:
+
+| Name | Description |
+| --- | --- |
+| `JIRA_BASE_URL` | Fallback site for clients that connect to plain `/mcp`, e.g. `https://your-company.atlassian.net` |
+| `READ_ONLY` | `"true"` to expose read tools only |
+| `TOOLSETS` | `"all"` (default), a list such as `"core,comments,agile"`, or exclusions such as `"all,-jsm"` |
 
 ## Security notes
 
-- Anyone holding `MCP_AUTH_TOKEN` can act in Jira as the token owner. Treat it like the API token itself and rotate both if leaked.
-- For an extra layer, put the Worker behind Cloudflare Access with a service token and have the client send the
-  `CF-Access-Client-Id` / `CF-Access-Client-Secret` headers.
+- The Worker keeps no tokens. Whoever holds an Atlassian API token can already call the Jira REST API directly; the Worker adds
+  no access beyond that. Protect the token in your MCP client like any other credential and revoke it in your Atlassian account if leaked.
+- Requests without credentials are refused before anything reaches Jira, and `/health` reveals nothing about the deployment.
+- The site in the URL is limited to `*.atlassian.net`, so the Worker cannot be used to send credentials to another host.
+- To keep strangers from using your Worker's request quota, add a Cloudflare rate-limiting rule or put Cloudflare Access in front.
 - Check that using API tokens this way is allowed by your organization's policies.
 
 ## Develop
 
 ```bash
-cp .dev.vars.example .dev.vars
 npm run dev
 npm run check
 ```

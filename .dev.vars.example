@@ -1,3 +1,0 @@
-JIRA_EMAIL=you@example.com
-JIRA_API_TOKEN=your-atlassian-api-token
-MCP_AUTH_TOKEN=generate-with-openssl-rand-hex-32

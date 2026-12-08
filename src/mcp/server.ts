@@ -3,7 +3,7 @@ import { JiraApiError } from "../jira/client.js";
 import type { ToolContext, ToolDefinition } from "../tools/define.js";
 import { isContentResult, toolListing } from "../tools/define.js";
 
-export const SERVER_INFO = { name: "jira-mcp-cloudflare-worker", title: "Jira (API token)", version: "1.1.0" };
+export const SERVER_INFO = { name: "jira-mcp-cloudflare-worker", title: "Jira (API token)", version: "2.0.0" };
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS = [

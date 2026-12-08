@@ -3,23 +3,26 @@ import worker, { type Env } from "../src/index.js";
 
 const env: Env = {
   JIRA_BASE_URL: "https://acme.atlassian.net",
-  JIRA_EMAIL: "me@acme.com",
-  JIRA_API_TOKEN: "tok",
-  MCP_AUTH_TOKEN: "secret",
   READ_ONLY: "false",
-  ALLOW_QUERY_KEY: "false",
 };
+
+const BASIC = "Basic " + btoa("me@acme.com:tok");
 
 type Route = (url: URL, init: RequestInit) => Response | undefined;
 let routes: Route[] = [];
-const calls: Array<{ method: string; url: URL; body: unknown }> = [];
+const calls: Array<{ method: string; url: URL; body: unknown; headers: Record<string, string> }> = [];
 
 beforeEach(() => {
   routes = [];
   calls.length = 0;
   vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
     const url = new URL(input);
-    calls.push({ method: init.method ?? "GET", url, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    calls.push({
+      method: init.method ?? "GET",
+      url,
+      body: init.body ? JSON.parse(String(init.body)) : undefined,
+      headers: (init.headers ?? {}) as Record<string, string>,
+    });
     for (const r of routes) {
       const res = r(url, init);
       if (res) return res;
@@ -36,11 +39,12 @@ const route = (method: string, path: string, body: unknown, status = 200): Route
       : Response.json(body, { status })
     : undefined;
 
-async function rpc(body: unknown, opts: { key?: string; env?: Partial<Env>; path?: string } = {}) {
+async function rpc(body: unknown, opts: { auth?: string | null; env?: Partial<Env>; path?: string; headers?: Record<string, string> } = {}) {
+  const auth = opts.auth === undefined ? BASIC : opts.auth;
   const res = await worker.fetch(
     new Request(`https://w.example${opts.path ?? "/mcp"}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(opts.key !== "" ? { Authorization: `Bearer ${opts.key ?? "secret"}` } : {}) },
+      headers: { "Content-Type": "application/json", ...(auth ? { Authorization: auth } : {}), ...opts.headers },
       body: JSON.stringify(body),
     }),
     { ...env, ...opts.env },
@@ -54,31 +58,58 @@ async function callTool(name: string, args: unknown, opts?: Parameters<typeof rp
   return { isError: result.isError as boolean, text: result.content[0].text as string, json: () => JSON.parse(result.content[0].text) };
 }
 
+const ping = { jsonrpc: "2.0", id: 1, method: "ping" };
+
 describe("transport and auth", () => {
-  it("serves health without auth and does not leak config", async () => {
-    const res = await worker.fetch(new Request("https://w.example/"), env);
-    expect(await res.json()).toEqual({ name: "jira-mcp-cloudflare-worker", version: "1.1.0", mcpEndpoint: "/mcp", configured: true });
+  it("serves a bare health check", async () => {
+    const res = await worker.fetch(new Request("https://w.example/health"), env);
+    expect(await res.json()).toEqual({ status: "ok" });
   });
 
-  it("rejects missing or wrong tokens", async () => {
-    expect((await rpc({ jsonrpc: "2.0", id: 1, method: "ping" }, { key: "" })).status).toBe(401);
-    expect((await rpc({ jsonrpc: "2.0", id: 1, method: "ping" }, { key: "nope" })).status).toBe(401);
+  it("requires Atlassian credentials", async () => {
+    const missing = await rpc(ping, { auth: null });
+    expect(missing.status).toBe(401);
+    expect(missing.body.error.message).toContain("Basic base64(email:api_token)");
+    expect((await rpc(ping, { auth: "Bearer not-a-credential" })).status).toBe(401);
+    expect((await rpc(ping, { auth: "Basic " + btoa("no-at-sign:tok") })).status).toBe(401);
+    expect(calls).toHaveLength(0);
   });
 
-  it("accepts ?key= only when enabled", async () => {
-    const call = (allow: string) =>
-      worker.fetch(
-        new Request("https://w.example/mcp?key=secret", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }) }),
-        { ...env, ALLOW_QUERY_KEY: allow },
-      );
-    expect((await call("false")).status).toBe(401);
-    expect((await call("true")).status).toBe(200);
+  it("accepts Basic, Bearer and X-Api-Key forms and forwards them to Jira", async () => {
+    routes.push(route("GET", "/rest/api/3/myself", { accountId: "a1", displayName: "Me" }));
+    expect((await rpc(ping)).status).toBe(200);
+    expect((await rpc(ping, { auth: "Bearer " + btoa("me@acme.com:tok") })).status).toBe(200);
+    expect((await rpc(ping, { auth: null, headers: { "X-Api-Key": btoa("me@acme.com:tok") } })).status).toBe(200);
+    await callTool("jira_get_current_user", {});
+    expect(calls[0]!.headers.Authorization).toBe(BASIC);
   });
 
-  it("reports missing configuration", async () => {
-    const { status, body } = await rpc({ jsonrpc: "2.0", id: 1, method: "ping" }, { env: { JIRA_API_TOKEN: "" } });
-    expect(status).toBe(500);
-    expect(body.error.message).toContain("JIRA_API_TOKEN");
+  it("takes the site from the URL path", async () => {
+    routes.push(route("GET", "/rest/api/3/myself", { accountId: "a1" }));
+    const out = (await callTool("jira_get_current_user", {}, { path: "/mcp/other-co", env: { JIRA_BASE_URL: "" } })).json();
+    expect(calls[0]!.url.origin).toBe("https://other-co.atlassian.net");
+    expect(out.site).toBe("https://other-co.atlassian.net");
+    await callTool("jira_get_current_user", {}, { path: "/mcp/Other-Co.atlassian.net/" });
+    expect(calls[1]!.url.origin).toBe("https://other-co.atlassian.net");
+  });
+
+  it("refuses sites outside atlassian.net and requires some site", async () => {
+    for (const path of ["/mcp/evil.com", "/mcp/a.b", "/mcp/-x", "/mcp/x%2Fy"]) {
+      const r = await rpc(ping, { path });
+      expect(r.status, path).toBe(400);
+    }
+    expect((await rpc(ping, { path: "/mcp/a/b" })).status).toBe(404);
+    const none = await rpc(ping, { env: { JIRA_BASE_URL: "" } });
+    expect(none.status).toBe(400);
+    expect(none.body.error.message).toContain("/mcp/<site>");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("rejects initialize when Jira rejects the credentials", async () => {
+    routes.push(route("GET", "/rest/api/3/myself", { message: "Client must be authenticated" }, 401));
+    const r = await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } });
+    expect(r.status).toBe(401);
+    expect(r.body.error.message).toContain("rejected");
   });
 
   it("negotiates protocol and lists tools", async () => {
@@ -284,6 +315,6 @@ describe("tools", () => {
     const r = await callTool("jira_get_current_user", {});
     expect(r.isError).toBe(true);
     expect(r.text).toContain("Jira API 401");
-    expect(r.text).toContain("JIRA_API_TOKEN");
+    expect(r.text).toContain("API token your MCP client sends");
   });
 });

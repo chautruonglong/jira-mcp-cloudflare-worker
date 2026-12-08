@@ -3,13 +3,11 @@ import worker, { type Env } from "../src/index.js";
 
 export const env: Env = {
   JIRA_BASE_URL: "https://acme.atlassian.net",
-  JIRA_EMAIL: "me@acme.com",
-  JIRA_API_TOKEN: "tok",
-  MCP_AUTH_TOKEN: "secret",
   READ_ONLY: "false",
-  ALLOW_QUERY_KEY: "false",
   TOOLSETS: "all",
 };
+
+export const BASIC = "Basic " + btoa("me@acme.com:tok");
 
 export interface Call {
   method: string;
@@ -54,7 +52,7 @@ export async function rpc(body: unknown, opts: { env?: Partial<Env> } = {}) {
   const res = await worker.fetch(
     new Request("https://w.example/mcp", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer secret" },
+      headers: { "Content-Type": "application/json", Authorization: BASIC },
       body: JSON.stringify(body),
     }),
     { ...env, ...opts.env },
