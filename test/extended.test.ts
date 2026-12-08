@@ -369,21 +369,50 @@ describe("forms", () => {
     expect(mock.calls[1]!.headers.Authorization).toMatch(/^Basic /);
   });
 
-  it("maps answers to the Forms API shape", async () => {
+  it("converts answers from the question types", async () => {
     mock.routes.push(
       route("GET", "/_edge/tenant_info", { cloudId: "cloud-1" }),
+      route("GET", `api.atlassian.com/jira/forms/cloud/cloud-1/issue/P-1/form/${formId}`, {
+        id: formId,
+        design: {
+          questions: {
+            "1": { label: "Name", type: "ts" },
+            "2": { label: "Env", type: "cd", choices: [{ id: "10", label: "Prod" }, { id: "11", label: "Test" }] },
+            "3": { label: "Owners", type: "um" },
+            "4": { label: "Count", type: "no" },
+            "5": { label: "When", type: "dt" },
+            "6": { label: "Notes", type: "rt" },
+          },
+        },
+      }),
       route("PUT", `api.atlassian.com/jira/forms/cloud/cloud-1/issue/P-1/form/${formId}`, {}),
     );
     await callTool("jira_update_form_answers", {
       issue_key: "P-1",
       form_id: formId,
       answers: [
-        { question_id: "1", type: "TEXT", value: "hello" },
-        { question_id: "2", type: "SELECT", value: "3" },
-        { question_id: "3", type: "MULTI_USER", value: ["a", "b"] },
+        { question_id: "1", value: "hello" },
+        { question_id: "2", value: "prod" },
+        { question_id: "3", value: ["a", "b"] },
+        { question_id: "4", value: 42 },
+        { question_id: "5", value: "2026-12-08T09:30" },
+        { question_id: "6", value: "**hi**" },
       ],
     });
-    expect(mock.calls[1]!.body).toEqual({ answers: { "1": { text: "hello" }, "2": { choices: ["3"] }, "3": { users: ["a", "b"] } } });
+    expect(mock.calls[2]!.body).toEqual({
+      answers: {
+        "1": { text: "hello" },
+        "2": { choices: ["10"] },
+        "3": { users: ["a", "b"] },
+        "4": { text: "42" },
+        "5": { date: "2026-12-08", time: "09:30" },
+        "6": { adf: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: "hi", marks: [{ type: "strong" }] }] }] } },
+      },
+    });
+
+    const bad = await callTool("jira_update_form_answers", { issue_key: "P-1", form_id: formId, answers: [{ question_id: "2", value: "Staging" }] });
+    expect(bad.isError).toBe(true);
+    expect(bad.text).toContain("Prod (10)");
   });
 });
 

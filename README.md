@@ -36,9 +36,13 @@ API-token access for Rovo MCP. Every call runs with the permissions of the token
 The full tool list is about 68 KB of schema. If your client is tight on context, expose only what you use with `TOOLSETS`,
 e.g. `"core,comments,agile"` or `"all,-jsm,-forms"`.
 
+Every tool's requests (path, method, query parameters and enum values, JSON body keys) and the response fields it reads were checked
+against Atlassian's published OpenAPI specs for Jira platform v3, Jira Software, Jira Service Management and Forms.
+
 Notes on less standard APIs:
 
 - **Forms** use the Jira Forms REST API on `api.atlassian.com`; the site's cloud ID is looked up from `/_edge/tenant_info`.
+  `jira_update_form_answers` reads the form first and converts each value to the shape its question type needs (choice labels to IDs, date & time split, Markdown to ADF).
 - **Development info** uses Jira's `dev-status` API, which powers the Development panel but is not part of the documented REST v3.
 - **JSM** tools need Jira Service Management and agent access on the desks you query.
 - **`jira_get_field_options`** without `project_key` + `issue_type` reads field contexts, which needs Jira admin.
