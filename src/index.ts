@@ -43,7 +43,6 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
-    if (url.pathname === "/" || url.pathname === "/health") return json({ status: "ok" });
 
     const match = MCP_PATH_RE.exec(url.pathname);
     if (!match) return json({ error: "Not found" }, 404);

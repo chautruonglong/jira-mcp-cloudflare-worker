@@ -61,9 +61,10 @@ async function callTool(name: string, args: unknown, opts?: Parameters<typeof rp
 const ping = { jsonrpc: "2.0", id: 1, method: "ping" };
 
 describe("transport and auth", () => {
-  it("serves a bare health check", async () => {
-    const res = await worker.fetch(new Request("https://w.example/health"), env);
-    expect(await res.json()).toEqual({ status: "ok" });
+  it("serves nothing outside the MCP path", async () => {
+    for (const path of ["/", "/health"]) {
+      expect((await worker.fetch(new Request("https://w.example" + path), env)).status).toBe(404);
+    }
   });
 
   it("requires Atlassian credentials", async () => {

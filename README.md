@@ -63,8 +63,6 @@ npx wrangler login
 npm run deploy
 ```
 
-Check it: `curl https://jira-mcp-cloudflare-worker.<your-subdomain>.workers.dev/health` returns `{"status":"ok"}`.
-
 ### Deploy from GitHub Actions
 
 `.github/workflows/deploy.yml` deploys on manual dispatch. Add repository secrets `CLOUDFLARE_API_TOKEN`
@@ -105,13 +103,13 @@ All optional, set as plain variables in `wrangler.jsonc` or the Cloudflare dashb
 
 - The Worker keeps no tokens. Whoever holds an Atlassian API token can already call the Jira REST API directly; the Worker adds
   no access beyond that. Protect the token in your MCP client like any other credential and revoke it in your Atlassian account if leaked.
-- Requests without credentials are refused before anything reaches Jira, and `/health` reveals nothing about the deployment.
+- Requests without credentials are refused before anything reaches Jira, and every path other than `/mcp/<site>` returns `404`.
 - The site in the URL is limited to `*.atlassian.net`, so the Worker cannot be used to send credentials to another host.
 - To keep other people from using your Worker (and its request quota) with their own Atlassian accounts, set `ALLOWED_EMAILS`
   and `ALLOWED_SITES`; such requests are refused with `403` before any call to Jira. Because Jira only accepts an API token
   together with its owner's email, allowing an email effectively allows only that account.
 - To stop such requests before the Worker even runs, add a Cloudflare WAF custom rule on your hostname that blocks every path
-  except `/mcp/<your-site>` and `/health`, and/or a rate-limiting rule.
+  except `/mcp/<your-site>`, and/or a rate-limiting rule.
 - Check that using API tokens this way is allowed by your organization's policies.
 
 ## Develop
